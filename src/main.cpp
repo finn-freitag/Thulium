@@ -8,7 +8,7 @@ int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("Thulium");
     app.setOrganizationName("Thulium");
-    app.setApplicationVersion("1.0.0");
+    app.setApplicationVersion("1.1.0");
     app.setDesktopFileName("com.finnfreitag.thulium");
     app.setWindowIcon(QIcon(":/icons/logo.png"));
 

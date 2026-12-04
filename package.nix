@@ -10,7 +10,7 @@
 
 stdenv.mkDerivation {
   pname = "thulium";
-  version = "0.1.0";
+  version = "1.1.0";
 
   src = lib.cleanSourceWith {
     src = ./.;

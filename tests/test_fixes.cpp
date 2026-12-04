@@ -635,6 +635,65 @@ int main(int argc, char* argv[]) {
         std::cout << "  Passed: eventFilter dispatches keybindings window-wide across all docks and child widgets, isolates other windows, and allows typing in brush width spinbox!" << std::endl;
     }
 
+    // Test 10b: No keybind (tool or menu shortcut) fires while typing text on the canvas
+    {
+        std::cout << "Test 10b: Keybinds are suppressed while typing canvas text..." << std::endl;
+        pdn::MainWindow win;
+        win.newDocument(100, 100);
+        win.show();
+        win.activateWindow();
+        auto doc = win.document();
+        auto layer = doc->activeLayer();
+        layer->fill(Qt::transparent);
+
+        auto* tm = win.toolManager();
+        tm->setActiveTool(pdn::ToolType::Text);
+        auto textTool = std::dynamic_pointer_cast<pdn::TextTool>(tm->activeTool());
+        textTool->mousePress(nullptr, doc.get(), QPointF(10, 10), tm->context());
+        assert(textTool->isEditing());
+
+        QApplication::setActiveWindow(&win);
+        QWidget* canvas = win.canvasView();
+        canvas->setFocus();
+        auto press = [&](Qt::Key key, const QString& text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            // Mirror Qt's delivery: ShortcutOverride first (accepted = no QAction fires), then KeyPress
+            QKeyEvent ov(QEvent::ShortcutOverride, key, mods, text);
+            ov.ignore();
+            QApplication::sendEvent(canvas, &ov);
+            assert(ov.isAccepted());
+            QKeyEvent kp(QEvent::KeyPress, key, mods, text);
+            QApplication::sendEvent(canvas, &kp);
+        };
+
+        // 'F' (Paint Bucket), 'X' (swap colors), 'D' (default colors) must just be typed
+        const QColor primary = tm->context().primaryColor;
+        press(Qt::Key_F, "f");
+        press(Qt::Key_X, "x");
+        press(Qt::Key_D, "d");
+        assert(tm->activeToolType() == pdn::ToolType::Text);
+        assert(tm->context().primaryColor == primary);
+        assert(textTool->isEditing());
+
+        // Backspace ("Fill Selection") / Delete ("Erase Selection") edit the text, not the layer
+        press(Qt::Key_Backspace, "");
+        press(Qt::Key_Delete, "");
+        assert(layer->scanLine(50)[50] == 0x00000000);
+        assert(textTool->isEditing());
+
+        // Ctrl shortcuts (e.g. Ctrl+Tab, Ctrl+Z) are suppressed as well
+        press(Qt::Key_Z, "", Qt::ControlModifier);
+        assert(textTool->isEditing());
+
+        // Escape ends editing; afterwards keybinds work again
+        press(Qt::Key_Escape, "");
+        assert(!textTool->isEditing());
+        QKeyEvent keyB(QEvent::KeyPress, Qt::Key_B, Qt::NoModifier, "b");
+        QApplication::sendEvent(canvas, &keyB);
+        assert(tm->activeToolType() == pdn::ToolType::Paintbrush);
+
+        std::cout << "  Passed: no keybinds fire while typing canvas text!" << std::endl;
+    }
+
     // Test 13: Copy/Cut/Paste behavior, selection persistence & floating selection movement
     {
         std::cout << "Test 13: Copy/Cut/Paste behavior and floating temporary layer..." << std::endl;

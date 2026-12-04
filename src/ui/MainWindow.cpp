@@ -1550,7 +1550,36 @@ bool MainWindow::isMainWindowActive() const {
     return false;
 }
 
+bool MainWindow::isTypingCanvasText() const {
+    if (!m_toolMgr || m_toolMgr->activeToolType() != ToolType::Text) return false;
+    auto textTool = std::dynamic_pointer_cast<TextTool>(m_toolMgr->activeTool());
+    return textTool && textTool->isEditing();
+}
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // While text is being typed on the canvas, no keybind may fire: not the single-key tool
+    // shortcuts and not the menu/action shortcuts either (e.g. Backspace = "Fill Selection",
+    // Delete = "Erase Selection", Ctrl+Z, F4...). Every key goes to the text tool instead.
+    if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
+        isTypingCanvasText()) {
+        QWidget* watchedWidget = qobject_cast<QWidget*>(watched);
+        QWidget* fw = QApplication::focusWidget();
+        if (watchedWidget && isMainWindowActive() && isComponentOfMainWindow(watchedWidget) &&
+            !isTextInput(fw) && !isTextInput(watchedWidget)) {
+            QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
+            if (event->type() == QEvent::ShortcutOverride) {
+                // Accepting the override suppresses QAction/QShortcut matching; Qt then delivers
+                // the key as a normal KeyPress, which is routed below.
+                keyEvent->accept();
+                return true;
+            }
+            keyEvent->ignore();
+            m_toolMgr->activeTool()->keyPress(keyEvent, m_doc.get(), m_toolMgr->context());
+            if (m_canvasView) m_canvasView->update();
+            return true;
+        }
+    }
+
     if (event->type() == QEvent::KeyPress) {
         QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
 
