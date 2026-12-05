@@ -18,6 +18,7 @@ public:
     QCursor cursor() const override { return Qt::IBeamCursor; }
 
     bool isEditing() const { return m_active; }
+    const QString& text() const { return m_text; }
 
     void activate(Document* doc, ToolContext& ctx) override;
     void deactivate(Document* doc, ToolContext& ctx) override;

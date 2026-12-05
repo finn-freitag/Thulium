@@ -1,6 +1,8 @@
 #include "TextTool.h"
 #include "LayerEdit.h"
+#include <QClipboard>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QPainter>
 #include <algorithm>
 
@@ -166,7 +168,22 @@ void TextTool::keyPress(QKeyEvent* event, Document* doc, ToolContext& ctx) {
             break;
     }
 
-    // Leave Ctrl/Alt shortcuts (undo, paste, ...) to the application
+    // Paste clipboard text at the caret (Ctrl+V / Shift+Insert)
+    if (event->matches(QKeySequence::Paste)) {
+        QString txt = QGuiApplication::clipboard()->text();
+        txt.replace("\r\n", "\n");
+        txt.replace('\r', '\n');
+        txt.replace('\t', "    ");
+        txt.remove(QChar(0));
+        if (!txt.isEmpty()) {
+            m_text.insert(m_caret, txt);
+            m_caret += txt.size();
+        }
+        event->accept();
+        return;
+    }
+
+    // Other Ctrl/Alt shortcuts are ignored while typing
     if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return;
 
     const QString txt = event->text();

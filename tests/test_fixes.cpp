@@ -684,6 +684,15 @@ int main(int argc, char* argv[]) {
         press(Qt::Key_Z, "", Qt::ControlModifier);
         assert(textTool->isEditing());
 
+        // Ctrl+V pastes clipboard text into the text (not an image paste / new layer)
+        const int layersBefore = doc->layerCount();
+        QApplication::clipboard()->setText("Hi\r\nyou");
+        press(Qt::Key_V, "", Qt::ControlModifier);
+        assert(textTool->isEditing());
+        assert(doc->layerCount() == layersBefore);
+        assert(!doc->hasFloatingSelection());
+        assert(textTool->text() == "fxHi\nyou"); // typed "fxd", Backspace removed "d"
+
         // Escape ends editing; afterwards keybinds work again
         press(Qt::Key_Escape, "");
         assert(!textTool->isEditing());
